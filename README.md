@@ -4,9 +4,22 @@
 
 ## 启动与日常使用
 
-在 `D:\code\RAG` 运行 `./start.ps1`。首次建立虚拟环境并安装锁定版本。已有 `.env` 保留不覆盖。也可运行 `.\.venv\Scripts\python -m streamlit run app.py`。
+macOS / Linux 在仓库目录运行：
 
-模型已放在 `data/model`；`.env` 设置 `EMBEDDING_MODEL_PATH=data/model`、`EMBEDDING_DEVICE=cpu`。DeepSeek 配置为 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`。密钥只留在 `.env`，不进入报告或代码。更改配置后重启应用。
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env  # 仅首次配置；已有文件请保留
+python rag.py build --size 384
+python -m streamlit run app.py
+```
+
+在 `.env` 中填入 `DEEPSEEK_API_KEY` 后再运行问答；建库和检索无需 API 密钥。Windows 可运行 `./start.ps1`，已有 `.env` 会保留不覆盖。
+
+Embedding 默认使用免费的本地 `BAAI/bge-small-zh-v1.5`，首次建库下载模型，不需要 embedding API。如已下载到 `data/model`，设置 `EMBEDDING_MODEL_PATH=data/model`、`EMBEDDING_DEVICE=cpu`。DeepSeek 配置为 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`。密钥只留在 `.env`，不进入报告或代码。资料、索引和本地模型的相对路径均相对仓库根目录解析。更改配置后重启应用。
+
+`.env.example` 默认关闭 SDK 自动重试和格式修复（`MAX_RETRIES=0`、`ANSWER_REPAIR_ATTEMPTS=0`），每次输出最多 `MAX_OUTPUT_TOKENS=768`。需要更长回答或一次格式修复时可显式调整；格式错误、截断响应与修复调用的实际 token 都会累计。
 
 答疑页输入完整问题。每段结论后的 [1] 等编号对应“答案引用”，显示章节、PDF 页码和原始幻灯片分区；“全部检索候选”仅供分析。历史问答不加入下一次检索或生成上下文。支持清空记录。
 
@@ -17,6 +30,20 @@
 `python rag.py extract` 只解析；`python rag.py build --size 384` 建库；`python rag.py search --question "什么是稳定排序？"` 检索。检索默认前 5 条。切分不得超过 480 token，避免超过模型长度；单个问题限制 4000 字符。
 
 报告生成时会把仅依据开发集选出的索引复制到 `data/index`，并保存 `calibration.json`。界面仅在切分长度和语料指纹一致时使用该阈值；否则使用 `.env` 的 `MIN_SIMILARITY`。阈值不是置信度；修改语料后重建并重新评估。程序检测原始 PDF 指纹或模型路径变化并要求重建。
+
+相似度阈值用于判断整题是否进入生成：最高分不足时直接拒答，不调用 API；通过后保留全部 top-k 证据。此前逐条过滤证据会丢掉排名较低、但包含定义的片段；原报告的开发集 q09 正是这种情况。
+
+## 模块与轻量基准
+
+`rag.py` 保留原有 CLI 和调用接口；实现拆到 `course_rag/config.py`（配置）、`documents.py`（解析与切分）、`embeddings.py`（本地模型缓存）、`retrieval.py`（FAISS）和 `generation.py`（证据选择、引用校验和生成）。实验显式指定索引目录，不再修改全局索引路径；断点缓存区分生成预算与流水线版本。
+
+```bash
+python -m pytest -q
+python benchmark.py --label offline
+python benchmark.py --label smoke --live-limit 2
+```
+
+默认基准只跑 20 道开发集题的本地检索，API 调用为零。显式指定 `--live-limit` 才会进行在线冒烟测试；上限为 3 次请求（包含格式修复尝试），默认每次最多 384 输出 token，证据共最多 1200 字符，不调用评分模型。在线用例为原报告中的 q09 和一个应拒答题，阈值沿用报告的 384-token 配置 0.55；这是定向回归检查，不是完整准确率评测。输出保存在 `data/benchmarks/<label>.json`，包含语料/题集哈希、逐题命中、证据覆盖、耗时、状态和实际 token。
 
 ## 真实实验与评分
 

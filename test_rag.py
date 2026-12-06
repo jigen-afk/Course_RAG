@@ -48,6 +48,7 @@ def test_no_key_does_not_call_api(monkeypatch):
 
 def test_invalid_reply_retries_once(monkeypatch):
     monkeypatch.setenv('DEEPSEEK_API_KEY','test-placeholder')
+    monkeypatch.setenv('ANSWER_REPAIR_ATTEMPTS','1')
     calls=[]
     def request(*args,**kwargs): calls.append(1); return {'status':'answered','claims':[]},{}
     monkeypatch.setattr(rag,'json_request',request)
