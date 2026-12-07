@@ -5,6 +5,28 @@ from streamlit.testing.v1 import AppTest
 import rag
 
 
+def test_stale_backend_api_is_refreshed_before_question(monkeypatch):
+    from course_rag.runtime import load_backend
+    def old_answer(question, hits, threshold=None):
+        pytest.fail('stale facade was called')
+    def old_generation(question, hits, threshold=None, *, request=None):
+        pytest.fail('stale generation was called')
+    monkeypatch.setattr(rag, 'answer', old_answer)
+    monkeypatch.setattr(rag.generation, 'answer', old_generation)
+    monkeypatch.setenv('DEEPSEEK_API_KEY', '')
+    backend = load_backend()
+    assert backend.answer('问题', [], visual_mode='auto')['status'] == 'retrieval_only'
+
+
+def test_compatible_backend_keeps_existing_modules_and_request_seam(monkeypatch):
+    from course_rag.runtime import load_backend
+    request = lambda *a, **k: pytest.fail('unexpected request')
+    monkeypatch.setattr(rag, 'json_request', request)
+    backend = load_backend()
+    assert backend is rag
+    assert backend.json_request is request
+
+
 @pytest.mark.parametrize('page', ['课程答疑', '知识库状态', '实验结果'])
 def test_existing_pages_load(page, monkeypatch):
     monkeypatch.setenv('DEEPSEEK_API_KEY', '')

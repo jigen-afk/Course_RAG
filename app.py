@@ -2,7 +2,9 @@ import json
 import streamlit as st
 import os
 import pandas as pd
-import rag
+from course_rag.runtime import load_backend
+
+rag = load_backend()
 
 st.set_page_config(page_title='数据结构课程答疑', layout='wide')
 st.title('数据结构 · 课程答疑')
