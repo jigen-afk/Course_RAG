@@ -9,6 +9,23 @@ def dump(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
+def deduplicate_chunks(items):
+    """Merge byte-identical chunk text while keeping every original source.
+
+    Whitespace inside code is significant, so approximate text normalization is
+    intentionally avoided here.
+    """
+    groups = {}
+    for item in items:
+        if item['text'] not in groups:
+            groups[item['text']] = dict(item, sources=[])
+        sources = groups[item['text']]['sources']
+        for source in item['sources']:
+            if source not in sources:
+                sources.append(source)
+    return list(groups.values())
+
+
 def fingerprint(resource):
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(resource.glob('*.pdf'))}
 

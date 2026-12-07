@@ -134,3 +134,85 @@ def test_citation_parser_does_not_mutate_model_reply():
     result = generation.parse_answer(reply, [{'id': 'a', 'sources': []}])
     assert result['claims'][0]['citation_ids'] == ['a']
     assert reply['claims'][0]['citation_ids'] == ['a', 'a']
+
+
+def test_chunk_deduplication_keeps_sources_and_code_indentation():
+    from course_rag.documents import deduplicate_chunks
+    one = {'file': 'a.pdf', 'page': 1, 'region': 1}
+    two = dict(one, page=2)
+    items = [{'id': 'a', 'text': '  x = 1', 'sources': [one]},
+             {'id': 'b', 'text': '  x = 1', 'sources': [one, two]},
+             {'id': 'c', 'text': 'x = 1', 'sources': [two]}]
+    result = deduplicate_chunks(items)
+    assert len(result) == 2
+    assert result[0]['sources'] == [one, two]
+    assert items[0]['sources'] == [one]
+
+
+@pytest.mark.parametrize('changed', ['size', 'overlap', 'embedding', 'top_k', 'pipeline', 'chunk_policy', 'corpus'])
+def test_stale_calibration_is_not_applied(tmp_path, changed):
+    meta = {'size': 384, 'overlap': 32, 'model': 'bge', 'fingerprint': {}, 'chunk_policy': 'exact-text-dedup-v1'}
+    cal = {'size': 384, 'overlap': 32, 'embedding': 'bge', 'corpus': {},
+           'chunk_policy': 'exact-text-dedup-v1', 'pipeline': rag.PIPELINE_VERSION,
+           'top_k': 5, 'threshold': .55}
+    path = tmp_path / 'calibration.json'
+    path.write_text(json.dumps(cal))
+    assert rag.calibrated_threshold(meta, 5, path) == .55
+    cal[changed] = 'different'
+    path.write_text(json.dumps(cal))
+    assert rag.calibrated_threshold(meta, 5, path) is None
+
+
+def test_grading_retry_reuses_answer_and_preserves_paid_usage(tmp_path, monkeypatch):
+    import evaluate
+    row = {'id': 'a', 'question': '问题', 'evidence': [], 'answerable': True, 'split': 'dev'}
+    path = tmp_path / 'a.json'
+    cached = dict(row, result={'status': 'answered', 'answer': '答案', 'usage': {'total_tokens': 12}},
+                  grade={'method': 'grading_error', 'usage': {'total_tokens': 5}, 'request_attempts': 1})
+    path.write_text(json.dumps(cached))
+    monkeypatch.setattr(rag, 'answer', lambda *a: pytest.fail('answer regenerated unnecessarily'))
+    monkeypatch.setattr(evaluate, 'grade', lambda *a: {'method': 'same_model_assisted_not_human',
+        'correct': True, 'usage': {'total_tokens': 7}, 'request_attempts': 1})
+    result = evaluate.evaluate_one(row, [], .55, path)
+    assert result['result']['usage']['total_tokens'] == 12
+    assert result['grade']['usage']['total_tokens'] == 12
+    assert result['grade']['request_attempts'] == 2
+    monkeypatch.setattr(evaluate, 'grade', lambda *a: pytest.fail('successful grade repeated'))
+    assert evaluate.evaluate_one(row, [], .55, path) == result
+
+
+def test_failed_grader_keeps_billed_usage(monkeypatch):
+    import evaluate
+    row = {'answerable': True, 'question': '问题', 'reference_answer': '参考', 'evidence': []}
+    def request(*args, **kwargs):
+        raise generation.JsonResponseError('truncated', {'total_tokens': 15})
+    monkeypatch.setattr(rag, 'json_request', request)
+    result = evaluate.grade(row, {'status': 'answered', 'claims': [], 'sources': []})
+    assert result['method'] == 'grading_error'
+    assert result['usage']['total_tokens'] == 15
+
+
+def test_full_summary_includes_grader_cost():
+    from evaluate import summarize
+    row = {'split': 'test', 'answerable': True, 'hits': [], 'threshold': .55, 'recall_at_5': 0,
+           'result': {'status': 'refused', 'usage': {'total_tokens': 10}, 'latency_ms': 1, 'request_attempts': 1},
+           'grade': {'method': 'status_rule', 'correct': False, 'usage': {'total_tokens': 7}, 'request_attempts': 1}}
+    summary = summarize([row], 'test')
+    assert summary['total_tokens'] == 17
+    assert summary['grading_tokens'] == 7
+    assert summary['api_requests'] == 2
+
+
+def test_generation_retry_counts_failed_request_cost(tmp_path, monkeypatch):
+    import evaluate
+    row = {'id': 'a', 'question': '问题', 'evidence': [], 'answerable': True, 'split': 'dev'}
+    path = tmp_path / 'a.json'
+    path.write_text(json.dumps(dict(row,
+        result={'status': 'error', 'error': 'ValueError', 'usage': {'total_tokens': 11}, 'request_attempts': 1},
+        grade={'method': 'service_error'})))
+    monkeypatch.setattr(rag, 'answer', lambda *a: {'status': 'answered', 'usage': {'total_tokens': 13}, 'request_attempts': 1})
+    monkeypatch.setattr(evaluate, 'grade', lambda *a: {'method': 'same_model_assisted_not_human', 'usage': {'total_tokens': 5}, 'request_attempts': 1})
+    result = evaluate.evaluate_one(row, [], .55, path)
+    assert result['result']['usage']['total_tokens'] == 24
+    assert result['result']['request_attempts'] == 2
+    assert result['previous_failures'][0]['generation_error'] == 'ValueError'

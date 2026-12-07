@@ -8,7 +8,11 @@ from course_rag.embeddings import load_model, model_name
 from course_rag.generation import PROMPT_VERSION, SYSTEM_PROMPT, parse_answer, select_evidence
 from course_rag import documents, generation, retrieval
 
-PIPELINE_VERSION = 'modular-query-gate-v1'
+PIPELINE_VERSION = 'query-gate-dedup-v2'
+
+
+def calibrated_threshold(meta, top_k, path):
+    return retrieval.calibrated_threshold(meta, top_k, path, PIPELINE_VERSION)
 
 
 def fingerprint():

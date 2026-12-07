@@ -130,5 +130,7 @@ def answer(question, hits, threshold=None, *, request=None):
             }
             outcome = {'status': 'error', 'answer': messages_by_error.get(name, '生成或引用校验失败，请重试。'),
                        'sources': [], 'error': name}
+            if isinstance(exc, (ValueError, TypeError)):
+                outcome['validation_error'] = str(exc)
     return dict(outcome, latency_ms=round((time.perf_counter() - start) * 1000),
                 usage=usage, request_attempts=attempts, prompt_version=PROMPT_VERSION)

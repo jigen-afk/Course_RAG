@@ -78,11 +78,7 @@ else:
                 if engine.meta['fingerprint'] != rag.fingerprint(): raise ValueError('资料已变化，请重建索引')
                 hits = engine.search(question, k)
                 calibration=rag.INDEX/'calibration.json'
-                threshold=None
-                if calibration.exists():
-                    cal=json.loads(calibration.read_text(encoding='utf-8'))
-                    if cal['size']==engine.meta['size'] and cal['corpus']==engine.meta['fingerprint']:
-                        threshold=cal['threshold']
+                threshold=rag.calibrated_threshold(engine.meta,k,calibration)
                 result = rag.answer(question, hits, threshold)
             st.session_state.setdefault('history', []).append({'question': question, 'result': result, 'hits':hits})
         except Exception as e: st.error(str(e))

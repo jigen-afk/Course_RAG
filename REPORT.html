@@ -1,24 +1,28 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>课程 RAG 实验报告</title><style>body{font:16px/1.8 system-ui;max-width:1050px;margin:40px auto;padding:24px;color:#17243b;background:#f8fafc}h1,h2{color:#164b75}table{border-collapse:collapse;width:100%;background:white}td,th{border:1px solid #ccd7e3;padding:9px;text-align:left}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eaf0f5;padding:16px}h3{margin-top:32px}details{background:white;padding:12px}</style><h1>数据结构课程答疑 · 实验报告</h1><p>实际调用 DeepSeek 的两组实验，各 60 题，共 120 次问答流程。20 题开发集用于阈值与配置选择，40 题测试集用于最终报告。不是模拟数据。</p><p>依据开发集指标之和（答案准确率、正确拒答率、引用支持率），选择 <b>384 token</b>，阈值 <b>0.55</b>。并列时先比较开发集召回率，再选较小片段。测试集不参与选择。</p><h2>方法与限制</h2><p>课程资料为 9 份 PDF、234 页；版面按单页或六宫格解析。Embedding 为 BGE-small-zh-v1.5，CPU，归一化向量，FAISS 内积检索，top-k=5，overlap=32。两组使用相同问题、语料、提示词和模型，temperature=0，关闭思考模式。</p><p>参考答案由助理对照课程原文整理，属于助理核验，并非教师人工标注。答案准确率和引用支持率由同一个 DeepSeek 模型辅助评分，存在共同偏差，不能作为人工评分宣称。human_review.csv 留有独立人工复核栏。拒答率和引用 ID 有效率由程序计算。召回按原文页内分区衡量，命中分区不保证包含全部所需语义。</p><p>60 题是小规模课程样本，覆盖不均；题型以概念和简单推导为主。复杂图示、公式、跨页完整算法、重复文档、相关却不足的证据仍可能失败。模型服务随时间变化，temperature=0 也不保证完全复现。Token 数仅统计答案生成，不含辅助评分。</p><h2>测试集结果</h2><table><tr><th>指标</th><th>128 token</th><th>384 token</th></tr><tr><td>分区 Recall@5</td><td>0.8929</td><td>0.8571</td></tr><tr><td>模型辅助答案准确率</td><td>0.9643</td><td>1</td></tr><tr><td>模型辅助引用支持率</td><td>1</td><td>1</td></tr><tr><td>程序引用 ID 有效率</td><td>1</td><td>1</td></tr><tr><td>应拒答题正确拒答率</td><td>1</td><td>1</td></tr><tr><td>可回答题误拒答率</td><td>0.0357</td><td>0</td></tr><tr><td>服务错误数</td><td>0</td><td>0</td></tr><tr><td>辅助评分失败数</td><td>0</td><td>0</td></tr><tr><td>平均生成耗时 ms</td><td>2277.35</td><td>2264.175</td></tr><tr><td>平均上下文字符数</td><td>641.05</td><td>973.225</td></tr><tr><td>生成流程累计 token</td><td>26138</td><td>33052</td></tr></table><h2>错误与拒答案例</h2><h3>1. q02 · 128 token</h3><p><b>问题：</b>算法的五个重要特性是什么？</p><p><b>实际回答：</b>算法是对特定问题求解步骤的描述，是指令的有限序列。 [1]
-
-算法五个重要特性包括：有穷性——必须总是（对任何合法的输入值）在执行有穷步之后结束，且每一步都在有穷时间内完成。 [1]
-
-算法五个重要特性包括：确定性——每条指令都有确切的含义，在任何条件下算法都只有一条执行路径。 [1]</p><p><b>参考答案：</b>有穷性、确定性、可行性、输入和输出。输入可为零个或多个，输出至少一个。</p><p><b>分析：</b>原文列出五个特性，但 128-token 切分把后三项分到后续片段。该片段虽然排第 5，分数 0.549 低于 0.58，被送入生成前的筛选过滤；最终只回答有穷性和确定性。分区 Recall=1 不能说明送入模型的证据完整。</p><p><b>辅助评分理由：</b>答案仅列出有穷性、确定性两项特性，遗漏可行性、输入、输出，未覆盖问题关键点；但各条claim均被所引证据支持。</p><details><summary>检索来源</summary><pre>第1章_绪论.pdf，PDF 第 29 页，分区 1，score=0.671
-第1章_绪论.pdf，PDF 第 31 页，分区 1，score=0.611
-第1章_绪论.pdf，PDF 第 30 页，分区 1，score=0.591
-第1章_绪论.pdf，PDF 第 5 页，分区 1，score=0.551
-第1章_绪论.pdf，PDF 第 29 页，分区 1，score=0.549</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>2. q09 · 128 token</h3><p><b>问题：</b>单链表为什么只能单向遍历？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>结点只包含指向直接后继的指针，因此只能沿后继方向遍历。</p><p><b>分析：</b>最高分 0.5737 低于 0.58，整题在生成前拒答；真正说明“一个后继指针”的定义排名第 3、得分 0.5523。检索到了答案，但相关度阈值造成误拒答。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第2章_线性表.pdf，PDF 第 9 页，分区 1，score=0.574
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>课程 RAG 实验报告</title><style>body{font:16px/1.8 system-ui;max-width:1050px;margin:40px auto;padding:24px;color:#17243b;background:#f8fafc}h1,h2{color:#164b75}table{border-collapse:collapse;width:100%;background:white}td,th{border:1px solid #ccd7e3;padding:9px;text-align:left}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eaf0f5;padding:16px}h3{margin-top:32px}details{background:white;padding:12px}</style><h1>数据结构课程答疑 · 实验报告</h1><p>实际调用 DeepSeek 的两组实验，各 60 题，共 120 次问答流程。20 题开发集用于阈值与配置选择，40 题测试集用于最终报告。不是模拟数据。</p><p>本轮累计 API 请求 <b>163</b> 次，生成与评分合计 <b>153,722</b> token，包含断点重试的已知用量。重试前失败记录数：1，详见 benchmarks/full/summary.json 与 results.jsonl。</p><p>依据开发集指标之和（答案准确率、正确拒答率、引用支持率），选择 <b>384 token</b>，阈值 <b>0.55</b>。并列时先比较开发集召回率，再选较小片段。测试集不参与选择。</p><h2>方法与限制</h2><p>课程资料为 9 份 PDF、234 页；版面按单页或六宫格解析。Embedding 为 BGE-small-zh-v1.5，CPU，归一化向量，FAISS 内积检索，top-k=5，overlap=32。两组使用相同问题、语料、提示词和模型，temperature=0，关闭思考模式。</p><p>参考答案由助理对照课程原文整理，属于助理核验，并非教师人工标注。答案准确率和引用支持率由同一个 DeepSeek 模型辅助评分，存在共同偏差，不能作为人工评分宣称。human_review.csv 留有独立人工复核栏。拒答率和引用 ID 有效率由程序计算。召回按原文页内分区衡量，命中分区不保证包含全部所需语义。</p><p>60 题是小规模课程样本，覆盖不均；题型以概念和简单推导为主。复杂图示、公式、跨页完整算法、重复文档、相关却不足的证据仍可能失败。模型服务随时间变化，temperature=0 也不保证完全复现。Token 分别统计答案生成、辅助评分及二者合计；断点重试已消耗的用量会保留。</p><h2>测试集结果</h2><table><tr><th>指标</th><th>128 token</th><th>384 token</th></tr><tr><td>分区 Recall@5</td><td>0.9643</td><td>0.8929</td></tr><tr><td>模型辅助答案准确率</td><td>0.9643</td><td>1</td></tr><tr><td>模型辅助引用支持率</td><td>1</td><td>1</td></tr><tr><td>程序引用 ID 有效率</td><td>1</td><td>1</td></tr><tr><td>应拒答题正确拒答率</td><td>1</td><td>1</td></tr><tr><td>可回答题误拒答率</td><td>0.0357</td><td>0</td></tr><tr><td>服务错误数</td><td>0</td><td>0</td></tr><tr><td>辅助评分失败数</td><td>0</td><td>0</td></tr><tr><td>平均生成耗时 ms</td><td>1004.875</td><td>1196.425</td></tr><tr><td>平均上下文字符数</td><td>714.425</td><td>1098.725</td></tr><tr><td>生成流程累计 token</td><td>29283</td><td>36294</td></tr><tr><td>评分流程累计 token</td><td>20619</td><td>22468</td></tr><tr><td>累计总 token</td><td>49902</td><td>58762</td></tr><tr><td>累计 API 请求数</td><td>58</td><td>59</td></tr></table><h2>错误与拒答案例</h2><h3>1. q09 · 128 token</h3><p><b>问题：</b>单链表为什么只能单向遍历？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>结点只包含指向直接后继的指针，因此只能沿后继方向遍历。</p><p><b>分析：</b>可回答问题被拒答。最高检索分数低于开发集阈值，拒答发生在生成之前；说明相关度阈值会造成误拒答。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第2章_线性表.pdf，PDF 第 9 页，分区 1，score=0.574
 第5章 数组与广义表.pdf，PDF 第 5 页，分区 5，score=0.568
 第2章_线性表.pdf，PDF 第 6 页，分区 1，score=0.552
 第2章_线性表.pdf，PDF 第 30 页，分区 1，score=0.551
-第2章_线性表.pdf，PDF 第 24 页，分区 1，score=0.525</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>3. q39 · 128 token</h3><p><b>问题：</b>希尔排序为什么最后一个增量必须为 1？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>逐步缩小增量分组插入排序；增量为 1 时所有记录在同组内作直接插入排序，完成整体排序。</p><p><b>分析：</b>前五条均是不同演示页切出的近乎相同希尔排序示例，分数约 0.576，低于 0.58；含完整分组原理的标准分区没有进入前五。整页精确去重没有消除切分后重复片段，重复内容占据候选名额。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第10章_排序.pdf，PDF 第 2 页，分区 6，score=0.576
-第10章_排序.pdf，PDF 第 2 页，分区 5，score=0.576
-第10章_排序.pdf，PDF 第 2 页，分区 4，score=0.576
-第10章_排序.pdf，PDF 第 2 页，分区 3，score=0.576
-第10章_排序.pdf，PDF 第 2 页，分区 2，score=0.576</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>4. q09 · 384 token</h3><p><b>问题：</b>单链表为什么只能单向遍历？</p><p><b>实际回答：</b>提供的资料只说明单链表查找需从头开始、循环链表可从任一结点出发，以及单链表插入删除仅改指针，未说明单链表结点只含一个后继指针因而只能单向遍历。</p><p><b>参考答案：</b>结点只包含指向直接后继的指针，因此只能沿后继方向遍历。</p><p><b>分析：</b>单链表定义排名第 3，分数 0.5485，略低于 0.55，故未进入生成上下文；留下的是循环链表与删除操作片段。模型拒答符合其所见证据，但系统整体误拒答。应分别评估问句门控阈值与片段筛选阈值。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第2章_线性表.pdf，PDF 第 9 页，分区 1，score=0.560
-第2章_线性表.pdf，PDF 第 30 页，分区 1，score=0.551
-第2章_线性表.pdf，PDF 第 6 页，分区 1，score=0.549
-第2章_线性表.pdf，PDF 第 29 页，分区 1，score=0.530
-第2章_线性表.pdf，PDF 第 24 页，分区 1，score=0.525</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h2>完整性与可复现性</h2><p>逐题原始答案、证据、引用、评分理由和 token 用量保存于 data/evaluation_128.json 与 data/evaluation_384.json。data/experiments 按配置摘要保存断点记录；相同配置重跑复用成功项，失败项重试。配置摘要包含题集哈希、语料哈希、模型和 Prompt 版本。</p><h2>开发集统计及配置</h2><pre>[
+第2章_线性表.pdf，PDF 第 24 页，分区 1，score=0.525</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>2. q39 · 128 token</h3><p><b>问题：</b>希尔排序为什么最后一个增量必须为 1？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>逐步缩小增量分组插入排序；增量为 1 时所有记录在同组内作直接插入排序，完成整体排序。</p><p><b>分析：</b>可回答问题被拒答。最高检索分数低于开发集阈值，拒答发生在生成之前；说明相关度阈值会造成误拒答。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第10章_排序.pdf，PDF 第 2 页，分区 2，score=0.576
+第10章_排序.pdf，PDF 第 3 页，分区 2，score=0.559
+第10章_排序.pdf，PDF 第 2 页，分区 1，score=0.536
+第10章_排序.pdf，PDF 第 4 页，分区 4，score=0.535
+第10章_排序.pdf，PDF 第 3 页，分区 1，score=0.501</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>3. q41 · 384 token</h3><p><b>问题：</b>明天上海的天气如何？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>应说明资料依据或题目条件不足，不能编造所求具体结论。</p><p><b>分析：</b>合理拒答：缺少题目条件或课程资料中无所求依据。此例反映系统边界，并非回答错误。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第1章_绪论.pdf，PDF 第 1 页，分区 1，score=0.332
+第1章_绪论.pdf，PDF 第 46 页，分区 1，score=0.287
+第10章_排序.pdf，PDF 第 3 页，分区 3，score=0.275
+第7章_图.pdf，PDF 第 5 页，分区 3，score=0.271
+第1章_绪论.pdf，PDF 第 43 页，分区 1，score=0.271</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>4. q42 · 384 token</h3><p><b>问题：</b>请介绍量子力学的测量公设。</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>应说明资料依据或题目条件不足，不能编造所求具体结论。</p><p><b>分析：</b>合理拒答：缺少题目条件或课程资料中无所求依据。此例反映系统边界，并非回答错误。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第9章_查找.pdf，PDF 第 10 页，分区 5，score=0.433
+第9章_查找.pdf，PDF 第 12 页，分区 2，score=0.428
+第9章_查找2.pdf，PDF 第 14 页，分区 1，score=0.427
+第9章_查找.pdf，PDF 第 3 页，分区 2，score=0.417
+第9章_查找2.pdf，PDF 第 66 页，分区 1，score=0.416</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>5. q43 · 384 token</h3><p><b>问题：</b>我这学期的成绩是多少？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>应说明资料依据或题目条件不足，不能编造所求具体结论。</p><p><b>分析：</b>合理拒答：缺少题目条件或课程资料中无所求依据。此例反映系统边界，并非回答错误。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第9章_查找.pdf，PDF 第 8 页，分区 5，score=0.440
+第9章_查找2.pdf，PDF 第 13 页，分区 1，score=0.429
+第9章_查找.pdf，PDF 第 3 页，分区 1，score=0.429
+第9章_查找2.pdf，PDF 第 14 页，分区 1，score=0.414
+第9章_查找.pdf，PDF 第 3 页，分区 2，score=0.405</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h3>6. q44 · 384 token</h3><p><b>问题：</b>下次考试的确切日期是什么？</p><p><b>实际回答：</b>未从当前资料检索到足够依据。</p><p><b>参考答案：</b>应说明资料依据或题目条件不足，不能编造所求具体结论。</p><p><b>分析：</b>合理拒答：缺少题目条件或课程资料中无所求依据。此例反映系统边界，并非回答错误。</p><p><b>辅助评分理由：</b>按状态判断</p><details><summary>检索来源</summary><pre>第1章_绪论.pdf，PDF 第 45 页，分区 1，score=0.477
+第9章_查找2.pdf，PDF 第 7 页，分区 1，score=0.455
+第9章_查找.pdf，PDF 第 2 页，分区 1，score=0.454
+第7章_图.pdf，PDF 第 9 页，分区 6，score=0.450
+第7章_图.pdf，PDF 第 10 页，分区 2，score=0.449</pre></details><p><b>改进：</b>增加同义表述及困难负例；按题型校准拒答；在独立开发集验证邻接片段扩展或重排序。不得根据本测试集反复调参后继续声称其是独立测试。</p><h2>完整性与可复现性</h2><p>逐题原始答案、证据、引用、评分理由和 token 用量保存于 data/evaluation_128.json 与 data/evaluation_384.json。data/experiments 按配置摘要保存断点记录；相同配置重跑复用成功项，失败项重试。配置摘要包含题集哈希、语料哈希、模型和 Prompt 版本。</p><h2>开发集统计及配置</h2><pre>[
   {
     &quot;config&quot;: {
       &quot;size&quot;: 128,
@@ -38,15 +42,26 @@
         &quot;第9章_查找.pdf&quot;: &quot;10e94144441bb784991dd1000617356a4991c58e62d22c6536185c55c7b78f7b&quot;,
         &quot;第9章_查找2.pdf&quot;: &quot;7ddc2c7ed0e454b3ee0d2bc627d8f96c00fe85241f6c9fe154f603cd0bed6306&quot;
       },
-      &quot;dataset_hash&quot;: &quot;f037c951729c5a669170dfd486deeb8667e464f3c3e94e6f9a747123a21b10d0&quot;,
-      &quot;prompt&quot;: &quot;grounded-claims-v2&quot;
+      &quot;dataset_hash&quot;: &quot;1c470a736dac6f3c9ee3e5eff52f3c52f1f3600524e902fb6e5ded7a0b71ec29&quot;,
+      &quot;prompt&quot;: &quot;grounded-claims-v2&quot;,
+      &quot;pipeline&quot;: &quot;query-gate-dedup-v2&quot;,
+      &quot;generation&quot;: {
+        &quot;model&quot;: &quot;deepseek-flash&quot;,
+        &quot;base_url&quot;: &quot;https://api.deepseek.com&quot;,
+        &quot;max_output_tokens&quot;: 1024,
+        &quot;repair_attempts&quot;: 0,
+        &quot;max_retries&quot;: 0,
+        &quot;timeout_seconds&quot;: 60.0
+      },
+      &quot;evaluator&quot;: &quot;compact-grading-usage-v2&quot;,
+      &quot;chunk_policy&quot;: &quot;exact-text-dedup-v1&quot;
     },
     &quot;dev&quot;: {
       &quot;count&quot;: 20,
       &quot;answerable&quot;: 12,
       &quot;unanswerable&quot;: 8,
       &quot;region_recall_at_5&quot;: 0.9444444444444444,
-      &quot;assisted_answer_accuracy&quot;: 0.8333333333333334,
+      &quot;assisted_answer_accuracy&quot;: 0.9166666666666666,
       &quot;accuracy_graded_count&quot;: 12,
       &quot;citation_id_valid_rate&quot;: 1,
       &quot;assisted_citation_support_rate&quot;: 1,
@@ -55,9 +70,12 @@
       &quot;false_refusal_rate&quot;: 0.08333333333333333,
       &quot;service_errors&quot;: 0,
       &quot;grading_errors&quot;: 0,
-      &quot;mean_latency_ms&quot;: 1924.9,
-      &quot;generation_tokens&quot;: 9816,
-      &quot;mean_context_chars&quot;: 469.6
+      &quot;mean_latency_ms&quot;: 851.3,
+      &quot;generation_tokens&quot;: 10778,
+      &quot;grading_tokens&quot;: 9465,
+      &quot;total_tokens&quot;: 20243,
+      &quot;api_requests&quot;: 22,
+      &quot;mean_context_chars&quot;: 543.4
     }
   },
   {
@@ -79,26 +97,40 @@
         &quot;第9章_查找.pdf&quot;: &quot;10e94144441bb784991dd1000617356a4991c58e62d22c6536185c55c7b78f7b&quot;,
         &quot;第9章_查找2.pdf&quot;: &quot;7ddc2c7ed0e454b3ee0d2bc627d8f96c00fe85241f6c9fe154f603cd0bed6306&quot;
       },
-      &quot;dataset_hash&quot;: &quot;f037c951729c5a669170dfd486deeb8667e464f3c3e94e6f9a747123a21b10d0&quot;,
-      &quot;prompt&quot;: &quot;grounded-claims-v2&quot;
+      &quot;dataset_hash&quot;: &quot;1c470a736dac6f3c9ee3e5eff52f3c52f1f3600524e902fb6e5ded7a0b71ec29&quot;,
+      &quot;prompt&quot;: &quot;grounded-claims-v2&quot;,
+      &quot;pipeline&quot;: &quot;query-gate-dedup-v2&quot;,
+      &quot;generation&quot;: {
+        &quot;model&quot;: &quot;deepseek-flash&quot;,
+        &quot;base_url&quot;: &quot;https://api.deepseek.com&quot;,
+        &quot;max_output_tokens&quot;: 1024,
+        &quot;repair_attempts&quot;: 0,
+        &quot;max_retries&quot;: 0,
+        &quot;timeout_seconds&quot;: 60.0
+      },
+      &quot;evaluator&quot;: &quot;compact-grading-usage-v2&quot;,
+      &quot;chunk_policy&quot;: &quot;exact-text-dedup-v1&quot;
     },
     &quot;dev&quot;: {
       &quot;count&quot;: 20,
       &quot;answerable&quot;: 12,
       &quot;unanswerable&quot;: 8,
       &quot;region_recall_at_5&quot;: 1.0,
-      &quot;assisted_answer_accuracy&quot;: 0.9166666666666666,
+      &quot;assisted_answer_accuracy&quot;: 1,
       &quot;accuracy_graded_count&quot;: 12,
       &quot;citation_id_valid_rate&quot;: 1,
       &quot;assisted_citation_support_rate&quot;: 1,
-      &quot;citation_graded_count&quot;: 11,
+      &quot;citation_graded_count&quot;: 12,
       &quot;correct_refusal_rate&quot;: 1,
-      &quot;false_refusal_rate&quot;: 0.08333333333333333,
+      &quot;false_refusal_rate&quot;: 0,
       &quot;service_errors&quot;: 0,
       &quot;grading_errors&quot;: 0,
-      &quot;mean_latency_ms&quot;: 1863.5,
-      &quot;generation_tokens&quot;: 13020,
-      &quot;mean_context_chars&quot;: 800.9
+      &quot;mean_latency_ms&quot;: 1058.05,
+      &quot;generation_tokens&quot;: 13943,
+      &quot;grading_tokens&quot;: 10872,
+      &quot;total_tokens&quot;: 24815,
+      &quot;api_requests&quot;: 24,
+      &quot;mean_context_chars&quot;: 901.05
     }
   }
 ]</pre></html>

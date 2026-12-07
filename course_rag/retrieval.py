@@ -2,7 +2,7 @@
 import json
 import os
 
-from .documents import chunks, dump, extract, fingerprint
+from .documents import chunks, deduplicate_chunks, dump, extract, fingerprint
 from .embeddings import load_model, model_name
 
 
@@ -14,12 +14,13 @@ def build(resource, index_dir, size=None, overlap=None):
         raise ValueError('要求 0 <= overlap < chunk_size <= 480')
     records, report = extract(resource, index_dir)
     model = load_model()
-    items = chunks(records, model.tokenizer, size, overlap)
+    raw_items = chunks(records, model.tokenizer, size, overlap)
+    items = deduplicate_chunks(raw_items)
     vectors = model.encode([x['text'] for x in items], normalize_embeddings=True, show_progress_bar=True).astype('float32')
     index = faiss.IndexFlatIP(vectors.shape[1]); index.add(vectors)
     index_dir.mkdir(parents=True, exist_ok=True)
     faiss.write_index(index, str(index_dir / 'vectors.faiss'))
-    dump(index_dir / 'metadata.json', {'model': model_name(), 'size': size, 'overlap': overlap, 'fingerprint': fingerprint(resource), 'chunks': items, 'report': report})
+    dump(index_dir / 'metadata.json', {'model': model_name(), 'size': size, 'overlap': overlap, 'fingerprint': fingerprint(resource), 'chunks': items, 'report': report, 'chunk_policy': 'exact-text-dedup-v1', 'raw_chunk_count': len(raw_items)})
     return len(items)
 
 
@@ -42,3 +43,20 @@ class Retriever:
         vector = self.model.encode(['为这个句子生成表示以用于检索相关文章：'+question], normalize_embeddings=True).astype('float32')
         scores, ids = self.index.search(vector, min(k, self.index.ntotal))
         return [dict(self.meta['chunks'][i], score=float(score)) for i, score in zip(ids[0], scores[0]) if i >= 0]
+
+
+def calibrated_threshold(meta, top_k, path, pipeline):
+    """Use a threshold only for the exact retrieval configuration it evaluated."""
+    import math
+    try:
+        calibration = json.loads(path.read_text(encoding='utf-8'))
+        expected = {'size': meta['size'], 'overlap': meta['overlap'],
+                    'corpus': meta['fingerprint'], 'embedding': meta['model'],
+                    'chunk_policy': meta.get('chunk_policy', 'legacy'),
+                    'top_k': top_k, 'pipeline': pipeline}
+        if any(calibration.get(key) != value for key, value in expected.items()):
+            return None
+        value = calibration['threshold']
+        return value if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1 else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None

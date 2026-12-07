@@ -37,6 +37,8 @@ Embedding 默认使用免费的本地 `BAAI/bge-small-zh-v1.5`，首次建库下
 
 `rag.py` 保留原有 CLI 和调用接口；实现拆到 `course_rag/config.py`（配置）、`documents.py`（解析与切分）、`embeddings.py`（本地模型缓存）、`retrieval.py`（FAISS）和 `generation.py`（证据选择、引用校验和生成）。实验显式指定索引目录，不再修改全局索引路径；断点缓存区分生成预算与流水线版本。
 
+建库后会进一步合并文字完全相同的片段，并保留所有原始出处；代码内部空白不参与近似归一化。应用加载拒答阈值时会同时核对模型、语料、切分、重叠、top-k 和流水线版本，避免更改检索数量后误用旧阈值。
+
 ```bash
 python -m pytest -q
 python benchmark.py --label offline
@@ -59,6 +61,8 @@ python -m pytest -q
 
 实验比较 128 与 384 token，固定 top-k=5、overlap=32、模型、语料、题集和 Prompt。只在开发集对 top-1 分数以 0.01 步长搜索拒答阈值，最大化回答/拒答宏 F1，平分取较低阈值；两组独立校准。测试标签不参与阈值或配置选择。
 
+较完整的评测可运行 `MAX_OUTPUT_TOKENS=1024 ANSWER_REPAIR_ATTEMPTS=0 MAX_RETRIES=0 python evaluate.py --workers 3`，再运行 `python report.py`。评分失败后只重试评分，生成失败后只补该题；历史已付费用量会累计，首次失败状态保留。报告导出 `benchmarks/full/summary.json` 和逐题 `results.jsonl`，不包含密钥。最新完整测试与配置说明见 [benchmarks/full/README.md](benchmarks/full/README.md)。
+
 输出 `REPORT.html`、`data/evaluation_128.json`、`data/evaluation_384.json`。断点结果在 `data/experiments`，相同配置成功项复用，服务或评分失败项重试。运行配置记录题集/语料哈希。重跑会实际调用 API 并产生费用，最多 4 个并发请求。
 
 指标定义：
@@ -67,7 +71,7 @@ python -m pytest -q
 - 模型辅助答案准确率：测试集可回答题中，辅助评审认定覆盖关键点且无实质错误的比例；误拒答和服务错误计错，评分请求失败单独列出分母。
 - 引用 ID 有效率：程序验证引用属于检索证据。引用语义支持率由模型辅助评审计算，二者分开。
 - 正确拒答率：应拒答题中的拒答比例；误拒答率：可回答题中的拒答比例。服务错误不算拒答。
-- 生成耗时和 token：记录真实请求；不含辅助评分调用消耗。
+- 生成耗时和 token：记录真实请求；另列评分 token、合计 token 和请求次数，包含失败项及断点重试的已知用量。
 
 自动辅助评审与生成使用同一模型，存在共同偏差，不能宣传为人工准确率。`human_review.csv` 提供独立人工评分栏目。填写 `human_correct`、`human_citation_supported`（0/1）、`reviewer` 后运行 `python import_review.py`，得到独立人工汇总，不覆盖自动成绩。再次生成报告会保留同一运行的人工栏目。
 
