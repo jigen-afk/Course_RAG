@@ -21,6 +21,10 @@ Embedding 默认使用免费的本地 `BAAI/bge-small-zh-v1.5`，首次建库下
 
 `.env.example` 默认关闭 SDK 自动重试和格式修复（`MAX_RETRIES=0`、`ANSWER_REPAIR_ATTEMPTS=0`），每次输出最多 `MAX_OUTPUT_TOKENS=768`。需要更长回答或一次格式修复时可显式调整；格式错误、截断响应与修复调用的实际 token 都会累计。
 
+「图表读取」支持自动、始终读取、仅文字三种方式。自动模式在竖式、填空、表格、数字例题等问题中，将最相关的一个 PDF 分区原图与文字一并送入回答请求；始终读取默认最多两个分区。可以用 `VISION_MODE`、`VISION_MAX_REGIONS`（1–3）、`VISION_MAX_SIDE`（640–1600）配置，默认最长边约 1200 像素。原图与证据 ID 绑定，引用仍由后端校验；结果会显示实际读取的原图数量。图像输入使用现有 DeepSeek Flash 和同一个密钥，接口见 [官方 Vision 文档](https://api-docs.deepseek.com/guides/vision/)。
+
+这能读取原生文字抽取漏掉的竖式数字、表格单元格、下划线旁答案和上下标。它按需读取已检索到的原图，不在建库时对所有页面逐页 OCR；图片中的文字尚不自动进入 embedding 索引。普通文字题不额外发送图片，开启原图会增加输入 token。对没有提供具体图的题目，不能拿讲义例图替代作答。
+
 答疑页输入完整问题。每段结论后的 [1] 等编号对应“答案引用”，显示章节、PDF 页码和原始幻灯片分区；“全部检索候选”仅供分析。历史问答不加入下一次检索或生成上下文。支持清空记录。
 
 ## 资料与索引
@@ -62,6 +66,8 @@ python -m pytest -q
 实验比较 128 与 384 token，固定 top-k=5、overlap=32、模型、语料、题集和 Prompt。只在开发集对 top-1 分数以 0.01 步长搜索拒答阈值，最大化回答/拒答宏 F1，平分取较低阈值；两组独立校准。测试标签不参与阈值或配置选择。
 
 较完整的评测可运行 `MAX_OUTPUT_TOKENS=1024 ANSWER_REPAIR_ATTEMPTS=0 MAX_RETRIES=0 python evaluate.py --workers 3`，再运行 `python report.py`。评分失败后只重试评分，生成失败后只补该题；历史已付费用量会累计，首次失败状态保留。报告导出 `benchmarks/full/summary.json` 和逐题 `results.jsonl`，不包含密钥。最新完整测试与配置说明见 [benchmarks/full/README.md](benchmarks/full/README.md)。
+
+已有完整评测记录对应图像读取加入前的版本；该 60 题集未覆盖本次竖式图片案例，不能据其答案分数宣称图像识别准确率。新增的原图专项对照见 [benchmarks/vision/README.md](benchmarks/vision/README.md)。重新运行完整评测时，评分器也会接收答案所引的原图，图像配置纳入断点缓存身份。
 
 输出 `REPORT.html`、`data/evaluation_128.json`、`data/evaluation_384.json`。断点结果在 `data/experiments`，相同配置成功项复用，服务或评分失败项重试。运行配置记录题集/语料哈希。重跑会实际调用 API 并产生费用，最多 4 个并发请求。
 

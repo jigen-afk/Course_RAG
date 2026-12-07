@@ -1,6 +1,5 @@
 import json
 import streamlit as st
-import pymupdf as fitz
 import os
 import pandas as pd
 import rag
@@ -20,9 +19,8 @@ def show_source(hit, cited=False):
         st.caption('证据 ID：'+hit['id'])
         st.json(hit['sources'],expanded=False)
         try:
-            with fitz.open(rag.RESOURCE/source['file']) as doc:
-                p=doc[source['page']-1]
-                st.image(p.get_pixmap(matrix=fitz.Matrix(1.5,1.5),clip=fitz.Rect(source['bbox'])).tobytes('png'),caption='引用分区原始图像')
+            png,_,_=rag.vision.region_image(rag.RESOURCE,source,side=900)
+            st.image(png,caption='引用分区原始图像')
         except Exception: st.warning('原始页面预览不可用，请核对资料是否移动。')
 
 page = st.sidebar.radio('导航', ['课程答疑', '知识库状态', '实验结果'])
@@ -70,6 +68,8 @@ else:
     with st.form('question'):
         question = st.text_input('课程问题')
         k = st.slider('检索数量', 1, 10, int(os.getenv('TOP_K','5')))
+        visual_choice = st.selectbox('图表读取', ['自动', '始终读取', '仅文字'],
+            help='自动识别竖式、表格和图片例题，读取最相关的一个原图分区。可用“始终读取”读取更多相关分区，或处理未自动识别的图示。')
         submit = st.form_submit_button('查找依据并回答')
     if submit:
         try:
@@ -79,12 +79,16 @@ else:
                 hits = engine.search(question, k)
                 calibration=rag.INDEX/'calibration.json'
                 threshold=rag.calibrated_threshold(engine.meta,k,calibration)
-                result = rag.answer(question, hits, threshold)
+                result = rag.answer(question, hits, threshold,
+                    visual_mode={'自动':'auto','始终读取':'always','仅文字':'off'}[visual_choice])
             st.session_state.setdefault('history', []).append({'question': question, 'result': result, 'hits':hits})
         except Exception as e: st.error(str(e))
     for turn in reversed(st.session_state.get('history', [])):
         st.subheader(turn['question']); st.write(turn['result']['answer'])
         st.caption(f"状态：{turn['result']['status']} · 生成耗时 {turn['result'].get('latency_ms',0)} ms")
+        image_count=turn['result'].get('vision',{}).get('image_count',0)
+        if image_count:
+            st.caption(f'已结合 {image_count} 个原图分区读取图表、公式或竖式。')
         if turn['result']['status']=='answered':
             st.markdown('**答案引用**')
             for hit in turn['result']['sources']: show_source(hit,True)

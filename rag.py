@@ -6,9 +6,9 @@ from course_rag.config import ROOT, RESOURCE, INDEX, generation_config
 from course_rag.documents import chunks, dump
 from course_rag.embeddings import load_model, model_name
 from course_rag.generation import PROMPT_VERSION, SYSTEM_PROMPT, parse_answer, select_evidence
-from course_rag import documents, generation, retrieval
+from course_rag import documents, generation, retrieval, vision
 
-PIPELINE_VERSION = 'query-gate-dedup-v2'
+PIPELINE_VERSION = 'query-gate-visual-v3'
 
 
 def calibrated_threshold(meta, top_k, path):
@@ -36,9 +36,11 @@ def json_request(messages, max_tokens=None):
     return generation.json_request(messages, max_tokens)
 
 
-def answer(question, hits, threshold=None):
+def answer(question, hits, threshold=None, *, visual_mode=None):
     # Preserve the public injection seam used by evaluators and smoke checks.
-    return generation.answer(question, hits, threshold, request=json_request)
+    return generation.answer(question, hits, threshold, request=json_request,
+        evidence_provider=lambda question, evidence: vision.prepare_evidence(
+            question, evidence, RESOURCE, visual_mode))
 
 
 if __name__ == '__main__':
