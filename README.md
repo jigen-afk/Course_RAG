@@ -53,6 +53,8 @@ python benchmark.py --label smoke --live-limit 2
 
 ## 真实实验与评分
 
+课程报告的 benchmark 设计、主实验与消融方案、论文式图表和完整图注见 [course_report/README.md](course_report/README.md)。该目录的绘图与核验脚本只读取已有日志，不调用 API；新 v2 题集明确标记为待标注、待实验。
+
 `evaluation.jsonl` 是 60 道已由助理对照资料核验的题集，40 道可回答、20 道应拒答。开发集 20 题（12/8），测试集 40 题（28/12）。参考答案并非教师人工标注，`review_method` 如实记录为助理核验。`evaluation_draft.jsonl` 保留早期候选题，仅供追溯，不用于正式实验。
 
 运行：
