@@ -1,2 +1,0 @@
-# Tested plotting dependency; project requirements supply NumPy and PyMuPDF.
-matplotlib==3.11.2

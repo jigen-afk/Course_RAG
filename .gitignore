@@ -6,3 +6,5 @@ data/
 __pycache__/
 .pytest_cache/
 .DS_Store
+course_report/figures/fig[0-9]*.pdf
+course_report/figures/fig[0-9]*.svg

@@ -4,10 +4,34 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from dotenv import dotenv_values
 
 import rag
 from benchmark import bounded_hits
 from course_rag import config, embeddings, generation, retrieval
+
+
+def test_demo_defaults_reject_weather_and_keep_the_definition():
+    env = dotenv_values(config.ROOT / '.env.example')
+    assert not env['DEEPSEEK_API_KEY']
+    assert (env['CHUNK_SIZE'], env['CHUNK_OVERLAP'], env['TOP_K']) == ('384', '32', '5')
+    threshold = float(env['MIN_SIMILARITY'])
+    assert threshold == .55
+    assert not rag.select_evidence([{'score': .332}], threshold)
+    hits = [{'score': .560}, {'score': .551}, {'score': .549}]
+    assert rag.select_evidence(hits, threshold) == hits
+
+
+@pytest.mark.parametrize('missing', ['metadata.json', 'vectors.faiss', None])
+def test_first_launch_only_builds_missing_index(tmp_path, monkeypatch, missing):
+    monkeypatch.setattr(rag, 'INDEX', tmp_path)
+    for name in ('metadata.json', 'vectors.faiss'):
+        if name != missing:
+            (tmp_path / name).touch()
+    calls = []
+    monkeypatch.setattr(rag, 'build', lambda: calls.append(True) or 387)
+    assert rag.ensure_index() == (387 if missing else None)
+    assert len(calls) == int(missing is not None)
 
 
 def test_paths_are_relative_to_project():

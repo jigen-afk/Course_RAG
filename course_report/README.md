@@ -121,8 +121,10 @@ RAGAs、ARES 是评价框架；SlideVQA 是文档视觉问答数据集。课程�
 
 五图合辑：[report_figures.pdf](figures/report_figures.pdf)。单图 PNG：[流程](figures/fig01_pipeline.png)、[结果](figures/fig02_text_results.png)、[成本](figures/fig03_cost_latency.png)、[机制](figures/fig04_evidence_gate.png)、[竖式](figures/fig05_visual_case.png)。
 
+仓库保留 PNG 和五图合辑。单图 PDF、SVG 由绘图脚本生成，首次核验请先运行绘图脚本。以下命令从项目根目录运行，Windows 下将 `.venv/bin/python` 换成 `.venv\Scripts\python.exe`。
+
 ```bash
-.venv/bin/python -m pip install -r course_report/requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python course_report/check_protocol.py
 .venv/bin/python course_report/plot_results.py
 .venv/bin/python course_report/audit_figures.py

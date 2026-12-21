@@ -1,6 +1,7 @@
 """Compatibility API and CLI for the modular course RAG components."""
 import argparse
 import json
+import sys
 
 from course_rag.config import ROOT, RESOURCE, INDEX, generation_config
 from course_rag.documents import chunks, dump
@@ -43,13 +44,25 @@ def answer(question, hits, threshold=None, *, visual_mode=None):
             question, evidence, RESOURCE, visual_mode))
 
 
+def ensure_index():
+    """Build missing files on first launch without replacing an existing choice of size."""
+    if not all((INDEX / name).is_file() for name in ('metadata.json', 'vectors.faiss')):
+        return build()
+    return None
+
+
 if __name__ == '__main__':
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['extract','build','search'])
+    parser.add_argument('command', choices=['extract','build','ensure','search'])
     parser.add_argument('--question', default='栈和队列有什么区别？')
     parser.add_argument('--size', type=int)
     args = parser.parse_args()
     if args.command == 'extract':
         records, report = extract(); print(json.dumps({'regions':len(records),'pages':sum(x['pages'] for x in report)},ensure_ascii=False))
+    elif args.command == 'ensure':
+        count = ensure_index()
+        print('沿用已有索引' if count is None else f'索引已建立，共 {count} 个片段')
     elif args.command == 'build': print('片段数：', build(args.size))
     else: print(json.dumps(Retriever().search(args.question),ensure_ascii=False,indent=2))
